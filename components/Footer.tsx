@@ -5,6 +5,7 @@ import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { brandName, restaurantInfo } from "@/lib/content";
+import { lostAndFoundCopy, lostAndFoundHref } from "@/lib/lost-and-found";
 import { CloudOrnament } from "@/components/CloudOrnament";
 
 export function Footer() {
@@ -30,6 +31,7 @@ export function Footer() {
         <div className="flex flex-col gap-8 md:items-end">
           <nav aria-label={t.footer.navigationLabel} className="flex flex-wrap gap-x-6 gap-y-5">
             {[{ href: "/menu", label: t.nav.menu }, { href: "/#pricing", label: t.nav.pricing }, { href: "/#space", label: t.nav.space }, { href: "/#booking", label: t.nav.contact }].map(item => <a className="label-caps text-gold underline-offset-4 hover:underline" href={localizeHref(item.href)} key={item.href}>{item.label}</a>)}
+            <Link className="label-caps text-gold underline-offset-4 hover:underline" href={localizeHref(lostAndFoundHref)}>{lostAndFoundCopy[language].title}</Link>
           </nav>
           <a className="inline-flex items-center gap-2 text-sm text-ink-muted hover:text-gold" href={restaurantInfo.mapHref} rel="noopener noreferrer" target="_blank"><MapPin className="h-4 w-4" />{t.footer.location}</a>
         </div>

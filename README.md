@@ -14,7 +14,7 @@ npm ci
 npm run dev
 ```
 
-No environment variables are required. For a local override, copy `.env.example` to `.env.local` and uncomment the setting you need. Keep local environment files out of Git.
+Pages can render without environment variables. For local overrides or Lost & Found email delivery, copy `.env.example` to `.env.local` and uncomment the settings you need. Keep local environment files out of Git.
 
 ## Production and checks
 
@@ -55,12 +55,22 @@ The full dependency audit currently reports a development-only `braces` advisory
 
 1. Push the repository to GitHub, then import it into a new Vercel project.
 2. Use the repository root (`.`) as **Root Directory** and **Next.js** as the framework preset. Leave **Install Command** at the Vercel default so npm can reuse cached dependencies; GitHub Actions retains `npm ci` for clean, lockfile-based verification. `vercel.json` sets **Build Command** to `npm run build`. Leave **Output Directory** at the framework default; do not use `out/` or enable static export because redirects and image optimization use Next.js.
-3. Node.js **22.x** is selected by `package.json`. No API credentials or database are required.
+3. Node.js **22.x** is selected by `package.json`. Configure the Lost & Found email credentials below to enable submissions.
 4. For a custom domain, add it in Vercel's Domains settings and set `SITE_URL` in the **Production** environment to its public origin, including `https://` and no path. Redeploy after changing this variable: canonical URLs, language alternates, social metadata, the sitemap and structured data are generated at build time. Without it, the site uses `VERCEL_PROJECT_PRODUCTION_URL`, then `VERCEL_URL`; local builds use `http://localhost:3000`.
 5. Enable Web Analytics in the Vercel project before deploying. The shared layout tracks page views across all three languages. [Vercel Web Analytics setup](https://vercel.com/docs/analytics/quickstart).
 6. Deploy, then check `/`, `/reservation`, `/menu`, `/reservar`, and an unknown URL. Confirm the booking provider loads in a browser and test French/English/Dutch switching. The automated site check validates the embed URL and markup; the third-party booking service still needs this browser check.
 
 Vercel handles HTTPS and deployments from the connected Git branch. See the official [project configuration](https://vercel.com/docs/project-configuration) and [Node.js version](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) references.
+
+### Lost & Found email
+
+The form lives at `/lost-and-found`, `/en/lost-and-found` and `/nl/lost-and-found`. The homepage Contact section and shared footer link to the form in the current language.
+
+1. Verify a domain or subdomain that KUMO controls in Resend, then create a sending API key for that domain. [Resend domain verification](https://resend.com/docs/dashboard/domains/introduction).
+2. Set `RESEND_API_KEY` and `LOST_AND_FOUND_FROM` in the Vercel **Production** environment. Set the sender to an address on the verified domain, such as `KUMO Website <lost-and-found@notify.example.com>`. Set `LOST_AND_FOUND_TO` only if staff use a different inbox from `contacts.kumo@gmail.com`. [Vercel environment variables](https://vercel.com/docs/environment-variables).
+3. Redeploy and submit a test inquiry to confirm it arrives in the restaurant inbox.
+
+The website's server sends a plain-text email in French with the visit details, item description and contact information. The guest's email, when provided, becomes the Reply-To address. For phone-only requests, staff can call the number in the message. Once Resend accepts the email, the form confirms receipt. If sending fails, the form keeps the guest's entries and offers the restaurant's contact email. The website has no public listings or submission database.
 
 ## Restaurant content
 
@@ -74,8 +84,8 @@ The reviews section follows Contacts in all three languages. `lib/reviews.ts` co
 
 ## Search visibility
 
-- Each language has its own crawlable home, menu and reservation URL, localized titles and descriptions, a self-referencing canonical, and reciprocal `fr-BE`, `en`, `nl-BE` and `x-default` alternates. English content is present in the initial HTML rather than dependent on a client-side language switch.
-- `/robots.txt` allows crawling and points to `/sitemap.xml`, which lists all six canonical pages with their language alternates.
+- Each language has its own crawlable home, menu, reservation and Lost & Found URL, localized titles and descriptions, a self-referencing canonical, and reciprocal `fr-BE`, `en`, `nl-BE` and `x-default` alternates. English content is present in the initial HTML rather than dependent on a client-side language switch.
+- `/robots.txt` allows crawling and points to `/sitemap.xml`, which lists all twelve canonical pages with their language alternates.
 - Restaurant JSON-LD includes the public origin, photos, cuisine, address, coordinates, phone, opening hours, menu page and reservation action. Prices, ratings and reviews are not invented.
 - The menu, space and footer use natural French/English/Dutch references to Asian cuisine, sushi, teppanyaki, dim sum, Waterloo in Belgium, Rich’l and Walloon Brabant/south of Brussels. The hero content and layout are unchanged.
 - After deploying on the final domain, verify it in Google Search Console and submit `/sitemap.xml`. Keep the Google Business Profile name, address, phone, website and hours consistent with the site. Validate the public homepage with Google’s Rich Results Test. These account-level steps must be performed in the relevant owner accounts; code changes cannot guarantee rankings.
@@ -125,7 +135,7 @@ node scripts/import-menu-images.mjs /path/to/library
 
 The source library must contain the original `厨房` and `寿司` folders. The importer requires the project's installed `sharp` dependency (bundled with Next.js). The new menu links are wired into the shared header and footer; the homepage photo carousel remains in place. Canonical URLs, language alternates, sitemap and Restaurant `hasMenu` point to the real menu routes. Category links update shareable fragments; headings clear the fixed header. “Categories ↑” resets and focuses the selector on mobile, permitting repeated selection of the same category. Scrolling respects reduced motion, and the existing language switch retains the fragment.
 
-`npm run check:site` checks all nine localized pages and every current menu image URL, plus the adult order limits, children’s rules and all eight adult/child prices in each language. It retains the metadata, links, redirects, booking embed and asset checks.
+`npm run check:site` checks all twelve localized pages and every current menu image URL, plus the adult order limits, children’s rules and all eight adult/child prices in each language. It retains the metadata, links, redirects, booking embed and asset checks.
 
 ### Responsive category controls
 

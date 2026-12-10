@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { restaurantInfo, type Language } from "@/lib/content";
 import { localizedHref } from "@/lib/i18n";
+import { lostAndFoundCopy, lostAndFoundHref } from "@/lib/lost-and-found";
 import { menuCopy } from "@/lib/menu";
 
 const vercelHost = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
@@ -36,11 +37,15 @@ const copy = {
 
 const locales = { fr: "fr_BE", en: "en_GB", nl: "nl_BE" } as const;
 
-export function pageMetadata(language: Language, path = "/"): Metadata {
+export function pageMetadata(language: Language, path: "/" | "/menu" | "/reservation" | typeof lostAndFoundHref = "/"): Metadata {
   const content = copy[language];
-  const isReservation = path === "/reservation";
-  const title = path === "/menu" ? menuCopy[language].metadataTitle : isReservation ? content.reservationTitle : content.title;
-  const description = path === "/menu" ? menuCopy[language].metadataDescription : isReservation ? content.reservationDescription : content.description;
+  const pageCopy = {
+    "/": { title: content.title, description: content.description },
+    "/menu": { title: menuCopy[language].metadataTitle, description: menuCopy[language].metadataDescription },
+    "/reservation": { title: content.reservationTitle, description: content.reservationDescription },
+    [lostAndFoundHref]: { title: `${lostAndFoundCopy[language].title} | KUMO`, description: lostAndFoundCopy[language].introduction },
+  };
+  const { title, description } = pageCopy[path];
   const url = localizedHref(path, language);
   return {
     metadataBase: new URL(siteOrigin),

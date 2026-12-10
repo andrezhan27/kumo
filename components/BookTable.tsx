@@ -1,19 +1,22 @@
 "use client";
 
-import { ArrowUpRight, CalendarDays, Clock, Instagram, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock, Instagram, Mail, MapPin, PackageSearch, Phone } from "lucide-react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { CloudOrnament } from "@/components/CloudOrnament";
 import { restaurantInfo, reservationHref } from "@/lib/content";
+import { lostAndFoundCopy, lostAndFoundHref } from "@/lib/lost-and-found";
 import { MagneticButton } from "@/components/MagneticButton";
 
 const mapEmbed = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d40013.43543086484!2d4.377008137598235!3d50.70184374285622!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x47c3d1002ab15385%3A0xdb6f77222b6bb2fe!2sKUMO!5e0!3m2!1sen!2spt!4v1792687814448!5m2!1sen!2spt";
 
 export function BookTable() {
-  const { t, language } = useLanguage();
+  const { t, language, localizeHref } = useLanguage();
+  const lostAndFound = lostAndFoundCopy[language];
   const contactCards = [
     { href: restaurantInfo.mapHref, icon: MapPin, label: t.booking.addressLabel, value: language === "fr" ? restaurantInfo.address : restaurantInfo.address.replace("Belgique", language === "nl" ? "België" : "Belgium") },
     { href: restaurantInfo.phoneHref, icon: Phone, label: t.booking.phoneLabel, value: restaurantInfo.phone },
     { href: restaurantInfo.emailHref, icon: Mail, label: t.booking.emailLabel, value: restaurantInfo.email },
+    { href: localizeHref(lostAndFoundHref), icon: PackageSearch, label: lostAndFound.title, value: lostAndFound.contactLink },
     { href: restaurantInfo.instagramHref, icon: Instagram, label: t.booking.socialLabel, value: restaurantInfo.instagram },
   ];
   return (

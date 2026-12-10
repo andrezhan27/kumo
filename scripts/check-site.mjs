@@ -6,6 +6,8 @@ const dishes = menuCategories.flatMap(category => category.dishes);
 
 const origin = process.env.CHECK_SITE_URL || "http://127.0.0.1:3000";
 const reservationUrl = "https://6b8c5f74-a119-46bd-acf0-ad8df6b7dfcc.pipedrive.email/c/24mv8lrzn4/jkq18nqojy/l24mqjmjy7/0?redirectUrl=https%3A%2F%2Fkumo.reservation.barestho.com%2F&hash=YospyoO1DNh7-k7BLkGo7_ZPiUCLrR9f98ymlmWEFUE";
+const localizedPages = ["", "/en", "/nl"].flatMap(prefix =>
+  ["", "/menu", "/reservation", "/lost-and-found"].map(path => `${prefix}${path}` || "/"));
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(15_000) });
 const response = await fetchWithTimeout(origin);
 assert.equal(response.status, 200, "Home page must return 200");
@@ -32,7 +34,7 @@ const links = [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[
 for (const href of links) {
   const url = new URL(href.replaceAll("&amp;", "&"), origin);
   if (url.origin === new URL(origin).origin) {
-    assert.ok(["/", "/menu", "/reservation", "/en", "/en/menu", "/en/reservation", "/nl", "/nl/menu", "/nl/reservation"].includes(url.pathname), `Unexpected extra page: ${url.pathname}`);
+    assert.ok(localizedPages.includes(url.pathname), `Unexpected extra page: ${url.pathname}`);
     if (url.hash) assert.ok(ids.includes(url.hash.slice(1)), `Broken anchor: ${href}`);
   }
 }
@@ -71,7 +73,7 @@ assert.match(bookingHtml, /data-restaurant-slug="kumo"/);
 assert.doesNotMatch(bookingHtml, /KOKO|kokosushi|Sushi King|sushiking/);
 
 const pages = new Map([["/", html], ["/reservation", bookingHtml]]);
-for (const route of ["/menu", "/en", "/en/menu", "/en/reservation", "/nl", "/nl/menu", "/nl/reservation"]) {
+for (const route of localizedPages.filter(path => !pages.has(path))) {
   const localizedResponse = await fetchWithTimeout(new URL(route, origin));
   assert.equal(localizedResponse.status, 200, `${route} must return 200`);
   pages.set(route, await localizedResponse.text());
@@ -82,13 +84,14 @@ for (const [route, pageHtml] of pages) {
   const prefix = language === "fr" ? "" : `/${language}`;
   const isReservation = route.endsWith("/reservation");
   const isMenu = route.endsWith("/menu");
+  const isLostAndFound = route.endsWith("/lost-and-found");
   const pageLinks = [...pageHtml.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1].replaceAll("&amp;", "&"));
-  const expectedBookingLinks = isReservation ? 2 : isMenu ? 3 : 5;
+  const expectedBookingLinks = isReservation || isLostAndFound ? 2 : isMenu ? 3 : 5;
   assert.equal(pageLinks.filter(href => href === reservationUrl).length, expectedBookingLinks, `${route}: all booking CTAs must use the full reservation URL`);
-  assert.equal(pageLinks.filter(href => href === "tel:+3227676398").length, isReservation ? 0 : 2, `${route}: phone links must match the contact information`);
-  const frenchPath = isReservation ? "/reservation" : isMenu ? "/menu" : "/";
-  const englishPath = isReservation ? "/en/reservation" : isMenu ? "/en/menu" : "/en";
-  const dutchPath = isReservation ? "/nl/reservation" : isMenu ? "/nl/menu" : "/nl";
+  assert.equal(pageLinks.filter(href => href === "tel:+3227676398").length, isReservation ? 0 : isLostAndFound ? 1 : 2, `${route}: phone links must match the contact information`);
+  const frenchPath = route.slice(prefix.length) || "/";
+  const englishPath = frenchPath === "/" ? "/en" : `/en${frenchPath}`;
+  const dutchPath = frenchPath === "/" ? "/nl" : `/nl${frenchPath}`;
   const expectedUrl = `${canonicalOrigin}${route}`;
   assert.equal([...pageHtml.matchAll(/<html\b/g)].length, 1, `${route} must render one document`);
   assert.equal([...pageHtml.matchAll(/<body\b/g)].length, 1, `${route} must render one body`);
@@ -107,8 +110,14 @@ for (const [route, pageHtml] of pages) {
   assert.doesNotMatch(pageHtml, /<meta name="robots" content="[^"]*noindex/);
   const expectedTitle = isReservation
     ? new RegExp(`<h1[^>]*>${{ en: "Book a table", fr: "Réserver", nl: "Reserveren" }[language]}<\\/h1>`)
-    : isMenu ? /<h1[^>]*>Menu<\/h1>/ : homeHeading;
+    : isLostAndFound ? new RegExp(`<h1[^>]*>${{ fr: "Objets perdus", en: "Lost &amp; Found", nl: "Verloren voorwerpen" }[language]}<\\/h1>`)
+      : isMenu ? /<h1[^>]*>Menu<\/h1>/ : homeHeading;
   assert.match(pageHtml, expectedTitle, `${route} must render its localized heading on the server`);
+  const lostAndFoundPath = `${prefix}/lost-and-found`;
+  if (!isReservation) {
+    const footer = pageHtml.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0];
+    assert.ok(footer.includes(`href="${lostAndFoundPath}"`), `${route}: footer must link to the localized form`);
+  }
   if (isReservation) {
     assert.match(pageHtml, /<iframe[^>]*src="https:\/\/reserve\.intelis\.pt\/kumo"/);
     assert.ok(pageHtml.includes(`href="${prefix}/menu"`));
@@ -137,7 +146,15 @@ for (const [route, pageHtml] of pages) {
       }
     }
     for (const path of [frenchPath, englishPath, dutchPath]) assert.ok(pageHtml.includes(`href="${path}"`));
+  } else if (isLostAndFound) {
+    const form = pageHtml.match(/<form\b[^>]*>[\s\S]*?<\/form>/)[0];
+    for (const field of ["date", "service", "name", "item", "description", "email", "phone"]) {
+      assert.ok(form.includes(`name="${field}"`) && form.includes(`for="${field}"`), `${route}: form must label ${field}`);
+    }
+    for (const path of [frenchPath, englishPath, dutchPath]) assert.ok(pageLinks.includes(path));
   } else {
+    const contact = pageHtml.match(/<section[^>]*id="booking"[^>]*>[\s\S]*?<\/section>/)[0];
+    assert.ok(contact.includes(`href="${lostAndFoundPath}"`), `${route}: Contact must link to the localized form`);
     assert.match(pageHtml, /<p class="hero-tagline [^"]*" lang="en">A cloud of flavors<\/p>/);
     const heroAction = pageHtml.match(/<a class="hero-action [^"]*"[^>]*>([^<]+)<\/a>/)?.[1];
     assert.equal(heroAction, { fr: "Réserver", en: "Reserve", nl: "Reserveren" }[language]);
@@ -145,6 +162,13 @@ for (const [route, pageHtml] of pages) {
     assert.ok(combinedHtml.includes('id="how-it-works"'), "Ordering guidance and pricing must share one section");
     assert.doesNotMatch(pageHtml, /<section[^>]*id="how-it-works"/);
     const plainText = markup => markup.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/\s+/gu, " ").trim();
+    assert.match(combinedHtml.match(/<button[^>]*id="pricing-tab-festive"[^>]*>/)[0], /aria-selected="true"/, `${route}: festive pricing opens by default`);
+    assert.match(combinedHtml.match(/<div[^>]*id="pricing-panel-regular"[^>]*>/)[0], /\shidden(?:=""|\s|>)/, `${route}: regular pricing starts hidden`);
+    const festiveCards = [...combinedHtml.matchAll(/<article[^>]*aria-labelledby="festive-([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
+    assert.deepEqual(festiveCards.map(([, date]) => date), ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"], `${route}: festive dates must appear in order`);
+    assert.deepEqual(festiveCards.map(([, , card]) =>
+      [...card.matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/g)].map(([, amount]) => plainText(amount)).filter(amount => amount.includes("€")).map(amount => Number(amount.replace(/[^\d]/g, ""))),
+    ), [[31, 75], [55, 55], [31, 85], [55, 55]], `${route}: each festive card must list lunch then dinner prices`);
     assert.ok(plainText(combinedHtml).includes("I don't do buffet. I do KUMO."));
     const aboutHtml = pageHtml.match(/<section[^>]*id="our-story"[^>]*>([\s\S]*?)<\/section>/)[1];
     assert.ok(plainText(aboutHtml).includes({ fr: "À propos de KUMO", en: "About KUMO", nl: "Over KUMO" }[language]));
@@ -203,10 +227,9 @@ const sitemap = await sitemapResponse.text();
 assert.match(sitemapResponse.headers.get("content-type"), /xml/);
 const sitemapLocations = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
 assert.deepEqual(new Set(sitemapLocations), new Set([...pages.keys()].map(route => `${canonicalOrigin}${route}`)));
-assert.equal([...sitemap.matchAll(/hreflang="fr-BE"/g)].length, 9);
-assert.equal([...sitemap.matchAll(/hreflang="en"/g)].length, 9);
-assert.equal([...sitemap.matchAll(/hreflang="x-default"/g)].length, 9);
-assert.equal([...sitemap.matchAll(/hreflang="nl-BE"/g)].length, 9);
+for (const locale of ["fr-BE", "en", "x-default", "nl-BE"]) {
+  assert.equal([...sitemap.matchAll(new RegExp(`hreflang="${locale}"`, "g"))].length, localizedPages.length);
+}
 
 for (const route of ["/nonexistent-kumo-page", "/en/nonexistent-kumo-page", "/nl/nonexistent-kumo-page"]) {
   const missing = await fetchWithTimeout(new URL(route, origin));
@@ -227,7 +250,7 @@ for (const path of assetUrls) {
   assert.ok(data.byteLength, `Empty asset: ${path}`);
   totalBytes += data.byteLength;
 }
-console.log(`PASS: French/English/Dutch home, menu and reservation pages, language dropdown, restaurant story, localized links and headings, canonical URLs, language alternates, social metadata, sitemap, robots, KUMO embed, structured data, legacy redirects, branded 404 and ${assetUrls.length} assets.`);
+console.log(`PASS: French/English/Dutch home, menu, reservation and Lost & Found pages, language dropdown, restaurant story, localized links and headings, canonical URLs, language alternates, social metadata, sitemap, robots, KUMO embed, structured data, legacy redirects, branded 404 and ${assetUrls.length} assets.`);
 console.log(`All enumerated assets: ${(totalBytes / 1024).toFixed(0)} KiB (uncompressed; includes offscreen images).`);
 
 assert.equal(new Set(dishes.map(dish => dish.source)).size, dishes.length, "Each menu image source must be unique");
