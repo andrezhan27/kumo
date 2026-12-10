@@ -186,7 +186,7 @@ export const translations = {
     reservation: { title: "Réserver", iframeTitle: "Réservation en ligne chez KUMO" },
     footer: {
       title: "Restaurant asiatique à Waterloo",
-      note: "Sushis, teppanyaki et dim sum au centre Rich’l, en Brabant wallon. Retrouvez-nous au sud de Bruxelles pour un déjeuner ou un dîner à partager.",
+      note: "Sushis, teppanyaki et dim sum au centre Rich’l, en Brabant wallon. Retrouvez-nous à Waterloo pour un déjeuner ou un dîner à partager.",
       addressLabel: "Adresse", phoneLabel: "Téléphone", navigationLabel: "Navigation de pied de page", rights: "Tous droits réservés.", location: "Waterloo, Belgique",
     },
     notFound: { title: "Cette page s’est envolée.", description: "Retrouvez la carte, le restaurant et toutes les informations sur notre page d’accueil.", back: "Revenir à l’accueil" },

@@ -151,6 +151,8 @@ for (const [route, pageHtml] of pages) {
     for (const field of ["date", "service", "name", "item", "description", "email", "phone"]) {
       assert.ok(form.includes(`name="${field}"`) && form.includes(`for="${field}"`), `${route}: form must label ${field}`);
     }
+    const reservationName = form.match(/<input\b[^>]*\bname="name"[^>]*>/)[0];
+    assert.doesNotMatch(reservationName, /\srequired\b/, `${route}: reservation name must be optional`);
     for (const path of [frenchPath, englishPath, dutchPath]) assert.ok(pageLinks.includes(path));
   } else {
     const contact = pageHtml.match(/<section[^>]*id="booking"[^>]*>[\s\S]*?<\/section>/)[0];

@@ -28,6 +28,7 @@ export function LostAndFoundPage() {
       "aria-describedby": [
         contactField && "lost-contact-help",
         contactField && state.missingContact && "lost-contact-error",
+        field === "description" && "lost-description-help",
         invalid && `${field}-error`,
       ].filter(Boolean).join(" ") || undefined,
     };
@@ -80,16 +81,17 @@ export function LostAndFoundPage() {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold" htmlFor="name">{copy.name}</label>
-                <input {...fieldProps("name")} autoComplete="name" maxLength={reportLimits.name} required />
+                <input {...fieldProps("name")} autoComplete="name" maxLength={reportLimits.name} />
                 {fieldError("name")}
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold" htmlFor="item">{copy.item}</label>
-                <input {...fieldProps("item")} maxLength={reportLimits.item} required />
+                <input {...fieldProps("item")} maxLength={reportLimits.item} placeholder={copy.itemExample} required />
                 {fieldError("item")}
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold" htmlFor="description">{copy.description}</label>
+                <p className="text-sm leading-6 text-ink-muted" id="lost-description-help">{copy.descriptionHelp}</p>
                 <textarea {...fieldProps("description")} maxLength={reportLimits.description} rows={4} required />
                 {fieldError("description")}
               </div>

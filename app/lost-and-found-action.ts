@@ -24,6 +24,7 @@ export async function submitLostItem(previous: ReportState, formData: FormData):
   const invalidFields = new Set<ReportField>();
   for (const field of fields) {
     const raw = formData.get(field);
+    if (field === "name" && raw === null) continue;
     if (typeof raw !== "string") {
       invalidFields.add(field);
       continue;
@@ -40,7 +41,7 @@ export async function submitLostItem(previous: ReportState, formData: FormData):
     Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date ||
     date > belgianDate.format(new Date())) invalidFields.add("date");
   if (service !== "lunch" && service !== "dinner") invalidFields.add("service");
-  if (!name || /[\r\n]/.test(name)) invalidFields.add("name");
+  if (name && /[\r\n]/.test(name)) invalidFields.add("name");
   if (!item || /[\r\n]/.test(item)) invalidFields.add("item");
   if (!description) invalidFields.add("description");
   if (email && !emailAddress.test(email)) invalidFields.add("email");
@@ -67,7 +68,7 @@ export async function submitLostItem(previous: ReportState, formData: FormData):
     text: [
       `Date de la visite : ${date}`,
       `Service : ${service === "lunch" ? "Déjeuner" : "Dîner"}`,
-      `Nom de la réservation : ${name}`,
+      `Nom de la réservation : ${name || "—"}`,
       `Objet : ${item}`,
       `E-mail : ${email || "—"}`,
       `Téléphone : ${phone || "—"}`,
