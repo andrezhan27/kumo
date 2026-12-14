@@ -1,55 +1,65 @@
-// Prices per person from KUMO's 2026–27 festive menus.
+import type { Language } from "@/lib/content";
+
+// Schedule and per-person prices for KUMO's 2026–27 festive period.
+export const christmasEve = { date: "2026-12-24", occasion: "christmasEve", lunch: null, dinner: null } as const;
+export const newYearsEve = { date: "2026-12-31", occasion: "newYearsEve", lunch: 31, dinner: 55 } as const;
+
 export const festiveMenus = [
-  { date: "2026-12-24", occasion: "christmasEve", lunch: 31, dinner: 75 },
+  christmasEve,
   { date: "2026-12-25", occasion: "christmasDay", lunch: 55, dinner: 55 },
-  { date: "2026-12-31", occasion: "newYearsEve", lunch: 31, dinner: 85 },
+  newYearsEve,
   { date: "2027-01-01", occasion: "newYearsDay", lunch: 55, dinner: 55 },
 ] as const;
+
+export const priceLocales = { fr: "fr-BE", en: "en-GB", nl: "nl-BE" } as const;
+
+export function formatDiningPrice(value: number, language: Language) {
+  return new Intl.NumberFormat(priceLocales[language], {
+    style: "currency", currency: "EUR", minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
+  }).format(value);
+}
 
 export const festivePricingCopy = {
   fr: {
     festiveTab: "Menus des fêtes",
     regularTab: "Tarifs habituels",
-    datesNote: "Tarifs par personne pour les quatre dates ci-dessous. Pour les autres dates, consultez les tarifs habituels.",
-    usualLunch: "Formule habituelle",
-    specialDinner: "Formule spéciale",
+    datesNote: "Tarifs par personne. Pour les dates qui ne figurent pas ci-dessous, les tarifs habituels s’appliquent.",
+    closedAllDay: "Fermé toute la journée",
+    dinnerAsUsual: "Dîner aux horaires habituels",
     publicHoliday: "Formule week-end · Jour férié",
-    exclusiveDishes: "Nouveaux plats en exclusivité",
     occasions: {
-      christmasEve: { title: "Réveillon de Noël", dessert: "Dessert de Noël inclus" },
-      christmasDay: { title: "Jour de Noël", dessert: null },
-      newYearsEve: { title: "Réveillon du Nouvel An", dessert: "Dessert du Nouvel An inclus" },
-      newYearsDay: { title: "Jour de l’an", dessert: null },
+      christmasEve: "Réveillon de Noël",
+      christmasDay: "Jour de Noël",
+      newYearsEve: "Réveillon du Nouvel An",
+      newYearsDay: "Jour de l’an",
     },
   },
   en: {
     festiveTab: "Festive menus",
     regularTab: "Regular pricing",
-    datesNote: "Prices are per person for the four dates below. See Regular pricing for all other dates.",
-    usualLunch: "Regular lunch menu",
-    specialDinner: "Special dinner menu",
+    datesNote: "Prices are per person. Regular pricing applies on dates outside this schedule.",
+    closedAllDay: "Closed all day",
+    dinnerAsUsual: "Dinner as usual",
     publicHoliday: "Weekend menu · Public holiday",
-    exclusiveDishes: "Exclusive new dishes",
     occasions: {
-      christmasEve: { title: "Christmas Eve", dessert: "Christmas dessert included" },
-      christmasDay: { title: "Christmas Day", dessert: null },
-      newYearsEve: { title: "New Year’s Eve", dessert: "New Year’s dessert included" },
-      newYearsDay: { title: "New Year’s Day", dessert: null },
+      christmasEve: "Christmas Eve",
+      christmasDay: "Christmas Day",
+      newYearsEve: "New Year’s Eve",
+      newYearsDay: "New Year’s Day",
     },
   },
   nl: {
     festiveTab: "Feestmenu’s",
     regularTab: "Gebruikelijke prijzen",
-    datesNote: "Prijzen per persoon voor de vier onderstaande datums. Bekijk de gebruikelijke prijzen voor alle andere datums.",
-    usualLunch: "Gebruikelijk lunchmenu",
-    specialDinner: "Speciaal dinermenu",
+    datesNote: "Prijzen per persoon. Op andere datums gelden de gebruikelijke prijzen.",
+    closedAllDay: "De hele dag gesloten",
+    dinnerAsUsual: "Diner op de gebruikelijke tijden",
     publicHoliday: "Weekendmenu · Feestdag",
-    exclusiveDishes: "Exclusieve nieuwe gerechten",
     occasions: {
-      christmasEve: { title: "Kerstavond", dessert: "Kerstdessert inbegrepen" },
-      christmasDay: { title: "Kerstdag", dessert: null },
-      newYearsEve: { title: "Oudejaarsavond", dessert: "Nieuwjaarsdessert inbegrepen" },
-      newYearsDay: { title: "Nieuwjaarsdag", dessert: null },
+      christmasEve: "Kerstavond",
+      christmasDay: "Kerstdag",
+      newYearsEve: "Oudejaarsavond",
+      newYearsDay: "Nieuwjaarsdag",
     },
   },
 };

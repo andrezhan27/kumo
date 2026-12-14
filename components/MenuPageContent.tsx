@@ -5,10 +5,12 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, ChevronDown, Phone } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Footer } from "@/components/Footer";
+import { FestivePricing } from "@/components/FestivePricing";
 import { CloudOrnament } from "@/components/CloudOrnament";
 import { Navbar } from "@/components/Navbar";
 import { useLanguage } from "@/components/LanguageProvider";
 import { reservationHref, restaurantInfo } from "@/lib/content";
+import { festivePricingCopy } from "@/lib/festive-menus";
 import { menuCategories, menuCategoryGroups, menuCopy, menuGroupFor } from "@/lib/menu";
 import { scrollToMenuTarget } from "@/lib/menu-navigation";
 
@@ -114,6 +116,11 @@ export function MenuPageContent() {
               <span className="hidden md:inline">{copy.back}</span>
             </Link>
           </div>
+
+          <section aria-labelledby="festive-menu-heading" className="mt-8 max-w-5xl" id="festive-menu">
+            <h2 className="menu-heading text-3xl text-gold sm:text-4xl" id="festive-menu-heading">{festivePricingCopy[language].festiveTab}</h2>
+            <FestivePricing />
+          </section>
 
           <div className="menu-browser">
             <nav aria-label={copy.explore} className="menu-category-navigation" id="menu-categories">

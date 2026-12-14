@@ -8,6 +8,7 @@ const origin = process.env.CHECK_SITE_URL || "http://127.0.0.1:3000";
 const reservationUrl = "https://6b8c5f74-a119-46bd-acf0-ad8df6b7dfcc.pipedrive.email/c/24mv8lrzn4/jkq18nqojy/l24mqjmjy7/0?redirectUrl=https%3A%2F%2Fkumo.reservation.barestho.com%2F&hash=YospyoO1DNh7-k7BLkGo7_ZPiUCLrR9f98ymlmWEFUE";
 const localizedPages = ["", "/en", "/nl"].flatMap(prefix =>
   ["", "/menu", "/reservation", "/lost-and-found"].map(path => `${prefix}${path}` || "/"));
+const plainText = markup => markup.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/\s+/gu, " ").trim();
 const fetchWithTimeout = (url, options = {}) => fetch(url, { ...options, signal: AbortSignal.timeout(15_000) });
 const response = await fetchWithTimeout(origin);
 assert.equal(response.status, 200, "Home page must return 200");
@@ -85,6 +86,19 @@ for (const [route, pageHtml] of pages) {
   const isReservation = route.endsWith("/reservation");
   const isMenu = route.endsWith("/menu");
   const isLostAndFound = route.endsWith("/lost-and-found");
+  const closedAllDay = { fr: "Fermé toute la journée", en: "Closed all day", nl: "De hele dag gesloten" }[language];
+  const dinnerAsUsual = { fr: "Dîner aux horaires habituels", en: "Dinner as usual", nl: "Diner op de gebruikelijke tijden" }[language];
+  if (!isReservation && !isLostAndFound) {
+    const festiveCards = [...pageHtml.matchAll(/<article[^>]*aria-labelledby="festive-([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
+    assert.deepEqual(festiveCards.map(([, date]) => date), ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"], `${route}: festive dates must appear in order`);
+    assert.deepEqual(festiveCards.map(([, , card]) =>
+      [...card.matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/g)].map(([, amount]) => plainText(amount)).filter(amount => amount.includes("€")).map(amount => Number(amount.replace(/[^\d]/g, ""))),
+    ), [[], [55, 55], [31, 55], [55, 55]], `${route}: open festive dates must list lunch then dinner prices`);
+    assert.ok(plainText(festiveCards[0][2]).endsWith(closedAllDay), `${route}: Christmas Eve must show the closure in place of its menu`);
+    assert.doesNotMatch(festiveCards[0][2], /<dl\b|€/);
+    assert.ok(plainText(festiveCards[2][2]).endsWith(dinnerAsUsual), `${route}: New Year's Eve must show regular dinner service`);
+    assert.doesNotMatch(festiveCards[2][2], /dessert|exclusi|special|spécial|speciaal/i);
+  }
   const pageLinks = [...pageHtml.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(match => match[1].replaceAll("&amp;", "&"));
   const expectedBookingLinks = isReservation || isLostAndFound ? 2 : isMenu ? 3 : 5;
   assert.equal(pageLinks.filter(href => href === reservationUrl).length, expectedBookingLinks, `${route}: all booking CTAs must use the full reservation URL`);
@@ -120,6 +134,9 @@ for (const [route, pageHtml] of pages) {
   }
   if (isReservation) {
     assert.match(pageHtml, /<iframe[^>]*src="https:\/\/reserve\.intelis\.pt\/kumo"/);
+    const festiveNotice = pageHtml.match(/<aside\b[^>]*>([\s\S]*?)<\/aside>/)[1];
+    assert.match(plainText(festiveNotice), new RegExp(`24.+${closedAllDay}.*31.+${dinnerAsUsual}.*(?:55 €|€ ?55)`));
+    assert.doesNotMatch(plainText(festiveNotice), /(?:85 €|€ ?85|dessert|exclusi|special|spécial|speciaal)/i);
     assert.ok(pageHtml.includes(`href="${prefix}/menu"`));
     for (const path of [frenchPath, englishPath, dutchPath]) {
       assert.ok(pageHtml.includes(`href="${path}"`), "Language dropdown must link to every equivalent reservation page");
@@ -163,14 +180,8 @@ for (const [route, pageHtml] of pages) {
     const combinedHtml = pageHtml.match(/<section[^>]*id="pricing"[^>]*>([\s\S]*?)<\/section>/)[1];
     assert.ok(combinedHtml.includes('id="how-it-works"'), "Ordering guidance and pricing must share one section");
     assert.doesNotMatch(pageHtml, /<section[^>]*id="how-it-works"/);
-    const plainText = markup => markup.replace(/<!--[\s\S]*?-->/g, "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&#x27;/g, "'").replace(/\s+/gu, " ").trim();
     assert.match(combinedHtml.match(/<button[^>]*id="pricing-tab-festive"[^>]*>/)[0], /aria-selected="true"/, `${route}: festive pricing opens by default`);
     assert.match(combinedHtml.match(/<div[^>]*id="pricing-panel-regular"[^>]*>/)[0], /\shidden(?:=""|\s|>)/, `${route}: regular pricing starts hidden`);
-    const festiveCards = [...combinedHtml.matchAll(/<article[^>]*aria-labelledby="festive-([^"]+)"[^>]*>([\s\S]*?)<\/article>/g)];
-    assert.deepEqual(festiveCards.map(([, date]) => date), ["2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"], `${route}: festive dates must appear in order`);
-    assert.deepEqual(festiveCards.map(([, , card]) =>
-      [...card.matchAll(/<dd[^>]*>([\s\S]*?)<\/dd>/g)].map(([, amount]) => plainText(amount)).filter(amount => amount.includes("€")).map(amount => Number(amount.replace(/[^\d]/g, ""))),
-    ), [[31, 75], [55, 55], [31, 85], [55, 55]], `${route}: each festive card must list lunch then dinner prices`);
     assert.ok(plainText(combinedHtml).includes("I don't do buffet. I do KUMO."));
     const aboutHtml = pageHtml.match(/<section[^>]*id="our-story"[^>]*>([\s\S]*?)<\/section>/)[1];
     assert.ok(plainText(aboutHtml).includes({ fr: "À propos de KUMO", en: "About KUMO", nl: "Over KUMO" }[language]));
